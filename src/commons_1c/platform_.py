@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 from appdirs import site_data_dir
@@ -7,6 +8,33 @@ from loguru import logger
 from commons_1c.version import get_version_as_number, get_version_as_parts
 
 logger.disable(__name__)
+
+
+def _get_default_config_file_path() -> Path:
+    try:
+        data_dir = Path(site_data_dir("1CEStart", "1C"))
+    except Exception as error:
+        # pywin32 reports ERROR_PATH_NOT_FOUND; appdirs' ctypes backend instead
+        # ignores that HRESULT and returns a relative path from an empty buffer.
+        if sys.platform != "win32" or getattr(error, "hresult", None) != -2147024893:
+            raise
+    else:
+        if sys.platform != "win32" or data_dir.is_absolute():
+            return data_dir / "1CEStart.cfg"
+
+    import winreg
+
+    with winreg.OpenKey(
+        winreg.HKEY_LOCAL_MACHINE,
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
+    ) as key:
+        common_data, _ = winreg.QueryValueEx(key, "Common AppData")
+    common_data_path = Path(common_data)
+    if not common_data_path.is_absolute() or not common_data_path.is_dir():
+        raise FileNotFoundError(
+            "Common AppData registry path is not an existing absolute directory"
+        )
+    return common_data_path / "1C" / "1CEStart" / "1CEStart.cfg"
 
 
 def get_last_exe_file_fullpath(
@@ -29,7 +57,9 @@ def get_last_exe_file_fullpath(
     config_file_path = get_path_attribute(
         kwargs,
         "config_file_path",
-        default_path=Path(site_data_dir("1CEStart", "1C"), "1CEStart.cfg"),
+        default_path=(
+            None if "config_file_path" in kwargs else _get_default_config_file_path()
+        ),
         is_dir=False,
         check_if_exists=False,
     )
