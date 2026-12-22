@@ -1,5 +1,4 @@
 import re
-from typing import List
 
 from loguru import logger
 
@@ -33,7 +32,7 @@ def get_version_as_number(version: str, m: int = 10000) -> int:
     return result
 
 
-def get_version_as_parts(version: str) -> List[str]:
+def get_version_as_parts(version: str) -> list[str]:
     result = []
     match = pattern_version.match(version)
 
